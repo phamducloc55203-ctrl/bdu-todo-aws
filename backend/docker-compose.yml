@@ -1,0 +1,13 @@
+
+services:
+  backend:
+    build: .
+    container_name: todo_backend
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "8000:8000"
+# Network chung để frontend (compose riêng) gọi được backend:8000.
+networks:
+  default:
+    name: todo_net

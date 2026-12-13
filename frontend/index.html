@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Hệ thống Tuyển sinh BDU — Cổng Quản lý Hồ sơ</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <div class="brand-badge">BDU</div>
+          <div>
+            <h1>Hệ thống Tuyển sinh Đại học Bình Dương</h1>
+            <p class="sub">Cổng đăng ký, tra cứu &amp; quản lý hồ sơ xét tuyển (AWS 3-Tier + RDS MySQL + S3)</p>
+          </div>
+        </div>
+        <div id="sys-status" class="sys-status">Đang kiểm tra kết nối...</div>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- Thống kê nhanh -->
+      <section class="stats-grid" aria-label="Thống kê hồ sơ">
+        <div class="stat-card">
+          <span class="stat-label">Tổng số hồ sơ</span>
+          <strong id="stat-total" class="stat-value">0</strong>
+        </div>
+        <div class="stat-card stat-ok">
+          <span class="stat-label">Hồ sơ đã duyệt</span>
+          <strong id="stat-approved" class="stat-value">0</strong>
+        </div>
+        <div class="stat-card stat-wait">
+          <span class="stat-label">Hồ sơ chờ duyệt</span>
+          <strong id="stat-pending" class="stat-value">0</strong>
+        </div>
+        <div class="stat-card stat-s3">
+          <span class="stat-label">Tài liệu trên S3</span>
+          <strong id="stat-images" class="stat-value">0</strong>
+        </div>
+      </section>
+
+      <!-- Biểu mẫu đăng ký hồ sơ -->
+      <section class="panel">
+        <h2 class="panel-title">Đăng ký hồ sơ xét tuyển trực tuyến</h2>
+        <form id="add-form" class="form-grid">
+          <div class="field">
+            <label for="f-name">Họ và tên thí sinh *</label>
+            <input id="f-name" placeholder="VD: Phạm Đức Lộc" maxlength="60" required />
+          </div>
+          <div class="field">
+            <label for="f-cccd">Số CCCD *</label>
+            <input id="f-cccd" placeholder="VD: 079206000030" maxlength="20" required />
+          </div>
+          <div class="field">
+            <label for="f-phone">Số điện thoại *</label>
+            <input id="f-phone" placeholder="VD: 0901234567" maxlength="15" required />
+          </div>
+          <div class="field">
+            <label for="f-major">Ngành xét tuyển *</label>
+            <select id="f-major">
+              <option value="Công nghệ thông tin">Công nghệ thông tin</option>
+              <option value="Kỹ thuật phần mềm">Kỹ thuật phần mềm</option>
+              <option value="An toàn thông tin">An toàn thông tin</option>
+              <option value="Quản trị kinh doanh">Quản trị kinh doanh</option>
+              <option value="Kế toán">Kế toán</option>
+              <option value="Ngôn ngữ Anh">Ngôn ngữ Anh</option>
+              <option value="Luật kinh tế">Luật kinh tế</option>
+              <option value="Dược học">Dược học</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="f-method">Phương thức xét tuyển</label>
+            <select id="f-method">
+              <option value="Xét học bạ THPT">Xét học bạ THPT</option>
+              <option value="Điểm thi THPT">Điểm thi THPT</option>
+              <option value="Đánh giá năng lực">Đánh giá năng lực</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="f-score">Điểm xét tuyển *</label>
+            <input id="f-score" type="number" step="0.01" min="0" max="30" placeholder="VD: 24.5" required />
+          </div>
+
+          <div class="attach">
+            <label class="file-pick">
+              <input id="add-image" type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden />
+              📎 Đính kèm ảnh minh chứng (CCCD / Học bạ)
+            </label>
+            <span id="add-image-name" class="file-name">Chưa chọn ảnh (tối đa 5 MB)</span>
+            <button type="button" id="add-image-clear" class="secondary small" hidden>Bỏ ảnh</button>
+            <button type="submit" id="add-btn" class="submit-btn">Nộp hồ sơ xét tuyển</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Danh sách & Tra cứu hồ sơ -->
+      <section class="panel">
+        <div class="toolbar">
+          <h2 class="panel-title">Danh sách hồ sơ thí sinh</h2>
+          <div class="filters">
+            <input id="search-input" class="search-input" placeholder="Tìm theo tên, CCCD, ngành..." />
+            <select id="filter-status" class="filter-select">
+              <option value="all">Tất cả trạng thái</option>
+              <option value="pending">Chờ duyệt</option>
+              <option value="approved">Đã duyệt</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="error" class="error" hidden></div>
+        <p id="loading" class="muted">Đang tải danh sách hồ sơ từ RDS MySQL...</p>
+
+        <ul id="list" class="list"></ul>
+
+        <p id="empty" class="muted" hidden>Chưa có hồ sơ thí sinh nào phù hợp.</p>
+      </section>
+
+      <!-- Kho tài liệu S3 -->
+      <section class="panel">
+        <h2 id="gallery-title" class="panel-title">Tài liệu minh chứng trên Amazon S3 (0)</h2>
+        <div id="gallery-error" class="error" hidden></div>
+        <p id="gallery-empty" class="muted" hidden>Chưa có tài liệu minh chứng nào trong S3 Bucket.</p>
+        <div id="gallery" class="gallery"></div>
+      </section>
+    </main>
+
+    <script>
+      if (location.port === "5500") window.API_URL = "http://127.0.0.1:8000/api";
+    </script>
+    <script src="app.js"></script>
+  </body>
+</html>

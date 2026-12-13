@@ -1,0 +1,19 @@
+# Chạy riêng frontend (trong thư mục frontend/):
+#   docker compose up -d --build
+# Chạy trước hay sau backend đều được: cả hai cùng dùng network todo_net.
+# nginx proxy /api sang BACKEND_URL trong .env (mặc định backend:8000).
+services:
+  frontend:
+    build: .
+    container_name: todo_frontend
+    restart: unless-stopped
+    # BACKEND_URL trong .env được truyền vào nginx lúc chạy.
+    env_file: .env
+    ports:
+      # Cổng trên máy host: mặc định 3000, trên EC2 đặt FRONTEND_PORT=80 trong .env.
+      - "80:80"
+
+# Network chung với backend (compose riêng), ai chạy trước thì tạo.
+networks:
+  default:
+    name: todo_net
